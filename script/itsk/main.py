@@ -300,8 +300,13 @@ class ItsKTasks:
         }
 
         try:
+            access_token = (account_info.get('access_token') or '').strip()
+            if access_token and any(ord(ch) > 127 for ch in access_token):
+                # HTTP 头仅接受拉丁字符，误填占位文字/中文会导致 UnicodeEncodeError
+                self.logger.warning(f"⚠️ {account_name} access_token 含非 ASCII 字符（疑似误填说明文字），已忽略，改用账密登录")
+                access_token = ''
             api = ItsKAPI(
-                access_token=account_info.get('access_token'),
+                access_token=access_token,
                 username=account_info.get('username'),
                 password=account_info.get('password'),
                 uid=account_info.get('uid'),
