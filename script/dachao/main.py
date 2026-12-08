@@ -19,7 +19,7 @@ from typing import Any, Dict, List
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from notification import NotificationSound, send_notification
+from notification import NotificationSeverity, NotificationSound, send_notification, severity_from_counts
 
 from api import (
     NewDachaoAccountConfig,
@@ -225,7 +225,12 @@ def _send_summary_notification(results: List[AccountResult], start_time: datetim
     content_parts.append(f"🕐 {end_time.strftime('%Y-%m-%d %H:%M:%S')}")
 
     try:
-        send_notification(title=title, content="\n".join(content_parts), sound=NotificationSound.BIRDSONG)
+        send_notification(
+            title=title,
+            content="\n".join(content_parts),
+            sound=NotificationSound.BIRDSONG,
+            severity=severity_from_counts(success_accounts, total_accounts),
+        )
         logger.info("✅ 大潮App新流程任务汇总推送发送成功")
     except Exception as e:
         logger.error(f"❌ 发送任务汇总推送失败: {str(e)}", exc_info=True)
@@ -330,6 +335,7 @@ def main() -> int:
                     f"🕐 完成时间: {end_time.strftime('%Y-%m-%d %H:%M:%S')}"
                 ),
                 sound=NotificationSound.ALARM,
+                severity=NotificationSeverity.ERROR,
             )
         except Exception:
             logger.error("发送异常通知失败", exc_info=True)

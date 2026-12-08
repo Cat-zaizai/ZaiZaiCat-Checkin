@@ -1,4 +1,7 @@
 {
+  "notify": {
+    "min_severity": "info"
+  },
   "bark": {
     "push": "",
     "icon": "",

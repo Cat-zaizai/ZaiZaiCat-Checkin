@@ -36,6 +36,19 @@
         sound=NotificationSound.ALARM
     )
 
+    # 标注通知严重级别，配合最低推送级别过滤
+    send_notification(
+        "签到失败",
+        "全部账号签到失败",
+        severity=NotificationSeverity.ERROR
+    )
+
+最低推送级别（按严重级别过滤，与 Bark 专用的 level 无关）：
+    配置文件 config/notification.json: {"notify": {"min_severity": "warning"}}
+    或环境变量: NOTIFY_MIN_SEVERITY=warning
+    可选值: info(默认，推送全部) / warning(仅部分失败及以上) / error(仅全部失败或异常) / off(关闭全部推送)
+    未标注 severity 的通知始终推送（off 除外），避免遗漏重要失败通知
+
 Author: Assistant
 Date: 2025-12-08
 参考项目:https://github.com/Sitoi/dailycheckin 的推送相关内容
@@ -98,6 +111,48 @@ class NotificationSound:
     UPDATE = "update"
 
 
+# 推送严重级别常量（用于最低推送级别过滤，与 Bark 专用的 NotificationLevel 无关）
+class NotificationSeverity:
+    """推送严重级别常量，按执行结果而非日志级别判定"""
+    INFO = "info"           # 全部成功、今日已签到、重试后成功等正常结果
+    WARNING = "warning"     # 部分账号或部分任务失败
+    ERROR = "error"         # 全部失败、配置错误或脚本异常，需要人工介入
+    OFF = "off"             # 仅用于最低推送级别配置：关闭全部推送
+
+
+# 严重级别排序，数值与 Python logging 保持一致
+_SEVERITY_RANKS = {
+    NotificationSeverity.INFO: 20,
+    NotificationSeverity.WARNING: 30,
+    NotificationSeverity.ERROR: 40,
+}
+_SEVERITY_ALIASES = {"warn": NotificationSeverity.WARNING}
+
+
+def _normalize_severity(value: Any) -> str:
+    """将严重级别统一为小写标准名称，无法识别时原样返回（小写）"""
+    normalized = str(value).strip().lower()
+    return _SEVERITY_ALIASES.get(normalized, normalized)
+
+
+def severity_from_counts(success_count: int, total_count: int) -> str:
+    """
+    根据成功数量与总数判定通知严重级别
+
+    Args:
+        success_count (int): 成功数量
+        total_count (int): 总数量
+
+    Returns:
+        str: 全部成功为 INFO，部分成功为 WARNING，全部失败或没有可执行项为 ERROR
+    """
+    if total_count <= 0 or success_count <= 0:
+        return NotificationSeverity.ERROR
+    if success_count >= total_count:
+        return NotificationSeverity.INFO
+    return NotificationSeverity.WARNING
+
+
 class NotificationManager:
     """青龙面板通知推送管理器"""
 
@@ -105,6 +160,7 @@ class NotificationManager:
         """初始化推送管理器"""
         self.logger = logging.getLogger("NotificationManager")
         self.config_from_file = self._load_config_from_file()
+        self.min_severity = self._load_min_severity()
 
         self.bark_config = self._load_bark_config()
         self.server_config = self._load_server_config()
@@ -158,6 +214,36 @@ class NotificationManager:
         # 3. 返回默认值
         return default
 
+
+    def _load_min_severity(self) -> str:
+        """加载最低推送级别，配置无效时回退为 INFO（推送全部）"""
+        raw_value = self._get_config_value('notify', 'min_severity', 'NOTIFY_MIN_SEVERITY',
+                                           NotificationSeverity.INFO)
+        value = _normalize_severity(raw_value)
+        if value == NotificationSeverity.OFF or value in _SEVERITY_RANKS:
+            return value
+        self.logger.warning(f"⚠️ 最低推送级别配置无效: {raw_value}，将推送全部通知")
+        return NotificationSeverity.INFO
+
+    def should_send(self, severity: Optional[str] = None) -> bool:
+        """
+        判断通知是否达到最低推送级别
+
+        Args:
+            severity (Optional[str]): 通知严重级别，未标注时始终推送（关闭推送除外）
+
+        Returns:
+            bool: 是否需要推送
+        """
+        if self.min_severity == NotificationSeverity.OFF:
+            return False
+        if severity is None:
+            return True
+        rank = _SEVERITY_RANKS.get(_normalize_severity(severity))
+        if rank is None:
+            self.logger.warning(f"⚠️ 未知的通知严重级别: {severity}，将照常推送")
+            return True
+        return rank >= _SEVERITY_RANKS[self.min_severity]
 
     def _load_bark_config(self) -> Dict[str, str]:
         """加载Bark配置"""
@@ -317,7 +403,8 @@ class NotificationManager:
 
     def send(self, title: str, content: str, level: Optional[str] = None,
              sound: Optional[str] = None, group: Optional[str] = None,
-             url: Optional[str] = None, timeout: int = 10):
+             url: Optional[str] = None, timeout: int = 10, *,
+             severity: Optional[str] = None):
         """
         统一发送所有已启用的通知
 
@@ -329,7 +416,14 @@ class NotificationManager:
             group (Optional[str]): 推送分组 (Bark专用)
             url (Optional[str]): 跳转链接 (Bark专用)
             timeout (int): 请求超时时间
+            severity (Optional[str]): 通知严重级别，见 NotificationSeverity，用于最低推送级别过滤
         """
+        if not self.should_send(severity):
+            self.logger.info(
+                f"🔕 跳过推送「{title}」(严重级别: {severity or '未标注'}，最低推送级别: {self.min_severity})"
+            )
+            return
+
         if self.is_bark_enabled():
             self.send_bark_notification(title, content, timeout, level, sound, group, url)
         if self.is_server_enabled():
@@ -819,7 +913,7 @@ notification_manager = NotificationManager()
 
 def send_notification(title: str, content: str, level: Optional[str] = None,
                      sound: Optional[str] = None, group: Optional[str] = None,
-                     url: Optional[str] = None):
+                     url: Optional[str] = None, *, severity: Optional[str] = None):
     """
     便捷函数：发送通知
 
@@ -830,8 +924,10 @@ def send_notification(title: str, content: str, level: Optional[str] = None,
         sound (Optional[str]): 推送声音 (Bark专用)
         group (Optional[str]): 推送分组 (Bark专用)
         url (Optional[str]): 跳转链接 (Bark专用)
+        severity (Optional[str]): 通知严重级别，见 NotificationSeverity；未标注时始终推送（关闭推送除外）
     """
-    notification_manager.send(title, content, level=level, sound=sound, group=group, url=url)
+    notification_manager.send(title, content, level=level, sound=sound, group=group, url=url,
+                              severity=severity)
 
 
 if __name__ == "__main__":

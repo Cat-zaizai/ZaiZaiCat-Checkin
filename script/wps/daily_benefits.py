@@ -41,7 +41,7 @@ from logging_utils import (
     log_page_switch,
     log_task_result,
 )
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 
 
 class DailyBenefitsAPI:
@@ -2065,7 +2065,8 @@ class DailyBenefitsTasks:
             send_notification(
                 title="WPS 天天领福利结果通知",
                 content="\n".join(content_lines),
-                sound=NotificationSound.BIRDSONG
+                sound=NotificationSound.BIRDSONG,
+                severity=severity_from_counts(success, total)
             )
             self.logger.info("✅ 推送通知已发送")
         except Exception as exc:

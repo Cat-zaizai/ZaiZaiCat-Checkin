@@ -35,7 +35,7 @@ sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from api import ItsKAPI
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 
 # 启动随机延迟上限（秒）：在窗口内随机错开请求，避免与他人撞车；设为 0 关闭
 JITTER_MAX_SECONDS = int(os.environ.get('ITSK_JITTER_MAX', '600'))
@@ -445,7 +445,8 @@ class ItsKTasks:
             send_notification(
                 title=title,
                 content=content,
-                sound=NotificationSound.BIRDSONG
+                sound=NotificationSound.BIRDSONG,
+                severity=severity_from_counts(success, total)
             )
             self.logger.info("✅ 推送通知已发送")
         except Exception as e:

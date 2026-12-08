@@ -36,7 +36,7 @@ if smzdm_dir not in sys.path:
 from api.api import SmzdmAPI
 from service import SmzdmService
 
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, NotificationSeverity, severity_from_counts
 
 # ==================== 日志配置 ====================
 def setup_logger():
@@ -607,7 +607,8 @@ class SmzdmTaskManager:
                 title=title,
                 content=content,
                 sound=NotificationSound.BIRDSONG,
-                group=self.site_name
+                group=self.site_name,
+                severity=severity_from_counts(success_count, len(self.account_results))
             )
             logger.info(f"✅ {self.site_name}任务汇总推送发送成功")
 
@@ -827,7 +828,8 @@ def main():
                     f"🕐 完成时间: {end_time.strftime('%Y-%m-%d %H:%M:%S')}"
                 ),
                 sound=NotificationSound.ALARM,
-                group="什么值得买"
+                group="什么值得买",
+                severity=NotificationSeverity.ERROR
             )
         except:
             pass
