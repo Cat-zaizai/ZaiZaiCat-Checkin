@@ -19,7 +19,7 @@ current_dir = Path(__file__).parent
 project_root = current_dir.parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 
 
 def load_config():
@@ -192,7 +192,8 @@ def send_notification_summary(all_results, start_time, end_time):
         send_notification(
             title=title,
             content=content,
-            sound=sound
+            sound=sound,
+            severity=severity_from_counts(success_count, total_count)
         )
         print("✅ 推送通知发送成功")
 

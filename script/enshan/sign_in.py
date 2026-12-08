@@ -28,7 +28,7 @@ from pathlib import Path
 project_root = Path(__file__).parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, NotificationSeverity, severity_from_counts
 
 # 导入API模块（当前目录）
 from api import EnshanAPI
@@ -234,7 +234,8 @@ class EnshanSignInManager:
             send_notification(
                 title=title,
                 content=content,
-                sound=sound
+                sound=sound,
+                severity=severity_from_counts(success_count, total_count)
             )
             logger.info(f"✅ {self.site_name}签到推送发送成功")
 
@@ -320,7 +321,8 @@ def main():
                     f"⏱️ 执行耗时: {int(duration)}秒\n"
                     f"🕐 完成时间: {end_time.strftime('%Y-%m-%d %H:%M:%S')}"
                 ),
-                sound=NotificationSound.ALARM
+                sound=NotificationSound.ALARM,
+                severity=NotificationSeverity.ERROR
             )
         except:
             pass

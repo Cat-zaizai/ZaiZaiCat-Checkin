@@ -49,7 +49,7 @@ notification_dir = os.path.dirname(parent_dir)
 if notification_dir not in sys.path:
     sys.path.insert(0, notification_dir)
 
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 
 # ==================== 延迟时间常量配置 (秒) ====================
 # 账号级别延迟
@@ -812,7 +812,8 @@ class ShypTasks:
             send_notification(
                 title=title,
                 content=content,
-                sound=NotificationSound.BIRDSONG
+                sound=NotificationSound.BIRDSONG,
+                severity=severity_from_counts(success_count, len(self.account_results))
             )
             self.logger.info("✅ 任务汇总推送发送成功")
 

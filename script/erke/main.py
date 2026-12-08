@@ -31,7 +31,7 @@ project_root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project_root))
 
 # 导入需要的模块
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 
 
 
@@ -285,7 +285,8 @@ class ErkeTasks:
             send_notification(
                 title=title,
                 content=content,
-                sound=NotificationSound.BIRDSONG
+                sound=NotificationSound.BIRDSONG,
+                severity=severity_from_counts(success_count, total_count)
             )
             self.logger.info("通知发送成功")
 

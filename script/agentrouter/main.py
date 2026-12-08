@@ -45,7 +45,7 @@ sys.path.insert(0, str(project_root))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from api import DEFAULT_BASE_URL, AgentRouterAPI
-from notification import NotificationSound, send_notification
+from notification import NotificationSound, send_notification, severity_from_counts
 
 # 多账号之间的间隔（秒），避免短时间内连续请求
 ACCOUNT_INTERVAL_SECONDS = 5
@@ -226,6 +226,7 @@ class AgentRouterTasks:
                 title='AgentRouter签到结果通知',
                 content='\n'.join(lines),
                 sound=NotificationSound.BIRDSONG,
+                severity=severity_from_counts(success, total),
             )
             self.logger.info('✅ 推送通知已发送')
         except Exception as exc:

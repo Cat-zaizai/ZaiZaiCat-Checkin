@@ -40,7 +40,7 @@ from logging_utils import (
 project_root = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project_root))
 
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 
 
 class WPSTaskCenterPage:
@@ -419,7 +419,8 @@ class WPSTaskCenterPage:
             send_notification(
                 title="WPS任务中心结果通知",
                 content="\n".join(content_lines),
-                sound=NotificationSound.BIRDSONG
+                sound=NotificationSound.BIRDSONG,
+                severity=severity_from_counts(success, total)
             )
             self.logger.info("✅ 任务中心推送通知已发送")
         except Exception as exc:

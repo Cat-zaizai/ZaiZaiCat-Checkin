@@ -58,7 +58,7 @@ from import_accounts import (
     get_or_create_device_id,
     scan_client_device_pairs,
 )
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 
 # 启动随机延迟上限（秒）：在窗口内随机错开请求，避免与他人撞车；设为 0 关闭
 JITTER_MAX_SECONDS = int(os.environ.get('TRAE_JITTER_MAX', '600'))
@@ -557,7 +557,10 @@ class TraeTasks:
             send_notification(
                 title=title,
                 content=content,
-                sound=NotificationSound.BIRDSONG
+                sound=NotificationSound.BIRDSONG,
+                # 重复配置条目不计入签到成败
+                severity=severity_from_counts(stats['success'] + stats['already'],
+                                              stats['total'] - stats['duplicate'])
             )
             self.logger.info("✅ 推送通知已发送")
         except Exception as e:

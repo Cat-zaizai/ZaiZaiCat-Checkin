@@ -39,7 +39,7 @@ from logging_utils import (
     log_page_switch,
     log_startup,
 )
-from notification import send_notification, NotificationSound
+from notification import send_notification, NotificationSound, severity_from_counts
 from task_center import WPSTaskCenterPage
 
 
@@ -229,7 +229,8 @@ class WPSMultiPageRunner:
             send_notification(
                 title="WPS多页面任务结果通知",
                 content="\n".join(content_lines),
-                sound=NotificationSound.BIRDSONG
+                sound=NotificationSound.BIRDSONG,
+                severity=severity_from_counts(success, total)
             )
             self.logger.info("统一推送通知已发送")
         except Exception as exc:
