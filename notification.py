@@ -7,6 +7,8 @@
 - Bark 推送
 - Server酱 推送
 - Server酱 Turbo 推送
+- Server酱³ 推送
+- Server酱 Max 推送
 - Cool Push 推送
 - Qmsg酱 推送
 - Telegram 推送
@@ -55,6 +57,7 @@ Date: 2025-12-08
 """
 
 import os
+import re
 import json
 import requests
 import logging
@@ -451,8 +454,27 @@ class NotificationManager:
         if self.is_ntfy_enabled():
             self.send_ntfy_notification(title, content, timeout)
 
+    @staticmethod
+    def _resolve_serverchan_url(raw_key: str) -> str:
+        """根据 Server酱 SendKey 前缀解析推送 URL 并校验格式"""
+        sendkey = (raw_key or "").strip()
+        if not sendkey:
+            raise ValueError("Server酱 SENDKEY 不能为空")
+        if sendkey.startswith("sctp"):
+            match = re.match(r"^sctp([0-9]+)t", sendkey)
+            if not match:
+                raise ValueError("Server酱³ SENDKEY 格式无效")
+            return f"https://{match.group(1)}.push.ft07.com/send/{sendkey}.send"
+        if sendkey.startswith("scx-"):
+            match = re.fullmatch(r"scx-([1-9][0-9]{0,19})-([^\r\n]+)", sendkey)
+            if not match:
+                raise ValueError("Server酱 Max SENDKEY 格式无效")
+            return f"https://{match.group(1)}.max.ft07.com/{sendkey}.send"
+
+        return f"https://sctapi.ftqq.com/{sendkey}.send"
+
     def send_server_notification(self, title: str, content: str, timeout: int = 10) -> bool:
-        """发送Server酱推送"""
+        """发送Server酱推送（支持旧版 SCKEY、Turbo、Server酱³ 及 Server酱 Max）"""
         sckey = self.server_config.get('sckey')
         sendkey = self.server_config.get('sendkey')
 
@@ -473,13 +495,17 @@ class NotificationManager:
                     self.logger.error(f"❌ Server酱(SCKEY)推送失败: {response.text}")
 
             if sendkey:
-                self.logger.info("正在发送Server酱(SENDKEY)推送")
-                url = f"https://sctapi.ftqq.com/{sendkey}.send"
-                response = requests.post(url, data=data, timeout=timeout)
-                if response.json().get("code") == 0:
-                    self.logger.info("✅ Server酱(SENDKEY)推送成功")
+                try:
+                    url = self._resolve_serverchan_url(sendkey)
+                except ValueError as e:
+                    self.logger.error(f"❌ Server酱(SENDKEY)推送失败: {e}")
                 else:
-                    self.logger.error(f"❌ Server酱(SENDKEY)推送失败: {response.text}")
+                    self.logger.info("正在发送Server酱(SENDKEY)推送")
+                    response = requests.post(url, data=data, timeout=timeout)
+                    if response.json().get("code") == 0:
+                        self.logger.info("✅ Server酱(SENDKEY)推送成功")
+                    else:
+                        self.logger.error(f"❌ Server酱(SENDKEY)推送失败: {response.text}")
 
             return True
         except Exception as e:
